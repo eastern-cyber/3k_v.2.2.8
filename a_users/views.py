@@ -475,22 +475,40 @@ def profile_view(request, username=None):
     else:
         profile_posts = profile_user.posts.order_by('-created_at')
     
-    profile_user_likes = profile_user.posts.aggregate(total_likes=Count('likes'))['total_likes']
-    
+        profile_user_likes = profile_user.posts.aggregate(total_likes=Count('likes'))['total_likes']
+
+    # ── Bonus blocks for the profile page (PR / CR / RT) ──
+    try:
+        from a_users.services.bonuses import all_bonuses
+        bonuses = all_bonuses(profile_user.username)
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning("profile bonus service error: %s", e)
+        bonuses = {
+            "pr":  {"rows": [], "count": 0, "gross": 0, "saved": 0, "net": 0},
+            "cr":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+            "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+            "grand": {"gross": 0, "saved": 0, "net": 0},
+        }
+
     context = {
         'page': 'Profile',
         'profile_user': profile_user,
         'profile_user_likes': profile_user_likes,
         'profile_posts': profile_posts,
+        # New bonus blocks
+        'pr_bonus': bonuses["pr"],
+        'caring_bonus': bonuses["cr"],
+        'return_bonus': bonuses["rt"],
+        'grand_bonus': bonuses["grand"],
     }
-    
+
     if request.GET.get('sort'):
         return render(request, 'a_users/partials/_profile_posts.html', context)
-    
+
     if request.htmx:
         return render(request, 'a_users/partials/_profile.html', context)
     return render(request, 'a_users/profile.html', context)
-
 
 @login_required
 def profile_edit(request):
@@ -677,11 +695,8 @@ def user_detail_view(request, username):
         plan_a = plan_a[-1] if plan_a and isinstance(plan_a[-1], dict) else {}
 
     # ── Direct PR + PR Bonus ──
+    # ── Direct PR list (kept for the existing Direct PR table) ──
     direct_referrals = []
-    total_pol = 0.0
-    total_pr_bonus = 0.0
-    PR_BONUS_RATE = 0.40
-
     try:
         with connections[alias].cursor() as cur:
             cur.execute(
@@ -696,18 +711,10 @@ def user_detail_view(request, username):
             ref_cols = [c[0] for c in cur.description]
             for r in cur.fetchall():
                 row_dict = dict(zip(ref_cols, r))
-
                 pol_values = _extract_pol_values(row_dict.get("plan_a"))
-                pol_sum = sum(pol_values)
-                bonus = pol_sum * PR_BONUS_RATE
-
                 row_dict["pol_values"] = pol_values
-                row_dict["pol"] = pol_sum
+                row_dict["pol"] = sum(pol_values)
                 row_dict["purchase_count"] = len(pol_values)
-                row_dict["pr_bonus"] = bonus
-
-                total_pol += pol_sum
-                total_pr_bonus += bonus
                 direct_referrals.append(row_dict)
     except (OperationalError, ProgrammingError) as e:
         import logging
@@ -719,14 +726,34 @@ def user_detail_view(request, username):
         or User.objects.filter(username__iexact=member.get("user_id") or "").first()
     )
 
+    # ── Bonus service (PR / CR / RT with 25% hold) ──
+    try:
+        from a_users.services.bonuses import all_bonuses
+        bonuses = all_bonuses(member.get("user_id") or "")
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning("bonus service error: %s", e)
+        bonuses = {
+            "pr":  {"rows": [], "count": 0, "gross": 0, "saved": 0, "net": 0},
+            "cr":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+            "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+            "grand": {"gross": 0, "saved": 0, "net": 0},
+        }
+
     context = {
         "member": member,
         "plan_a": plan_a,
         "profile_user": profile_user,
         "direct_referrals": direct_referrals,
         "direct_referrals_count": len(direct_referrals),
-        "total_pol": total_pol,
-        "total_pr_bonus": total_pr_bonus,
+        # Legacy keys kept for backward compatibility with any other template refs
+        "total_pol": float(bonuses["pr"]["gross"]) / 0.40 if bonuses["pr"]["gross"] else 0.0,
+        "total_pr_bonus": float(bonuses["pr"]["gross"]),
+        # New unified bonus blocks
+        "pr_bonus": bonuses["pr"],
+        "caring_bonus": bonuses["cr"],
+        "return_bonus": bonuses["rt"],
+        "grand_bonus": bonuses["grand"],
     }
 
     template = (
