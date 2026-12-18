@@ -164,6 +164,159 @@
         </div>
     </div>
 
+    <!-- Caring Bonus (CR) — 10-Generation Table -->
+    <div class="rounded-xl overflow-hidden border border-neutral-700 bg-neutral-950 text-neutral-100">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-neutral-900 text-neutral-300">
+                    <tr>
+                        <th class="px-3 py-3 text-center font-semibold">Gen</th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            จำนวนสมาชิก<br>(คน)
+                        </th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            รายได้ Caring Bonus<br>(POL)
+                        </th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            เก็บสะสม<br>25%
+                        </th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            ได้รับ<br>(POL)
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in caring_generations %}
+                    <tr class="border-t border-neutral-800">
+                        <td class="px-3 py-3 text-center font-medium">{{ row.gen }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.count }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.paid|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr class="border-t border-neutral-800">
+                        <td colspan="5" class="px-3 py-6 text-center text-neutral-500">
+                            ไม่มีผู้แนะนำต่อเนื่องใน 10 ระดับใต้สายงาน
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if caring_generations %}
+                <tfoot class="bg-neutral-900/70 border-t border-neutral-700">
+                    <tr class="font-bold text-yellow-300">
+                        <td class="px-3 py-3 text-center">รวม</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.count }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.paid|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+        <p class="px-3 py-2 text-xs text-neutral-400 border-t border-neutral-800">
+            หมายเหตุ : เมื่อเกิดรายได้ทุกช่องทาง ระบบมีการจัดเก็บค่าพัฒนา 5%
+        </p>
+    </div>
+
+    <!-- Return Bonus (RT) — 100% of Direct Referrals' Net CR -->
+    <div class="rounded-xl overflow-hidden border border-neutral-700 bg-neutral-950 text-neutral-100">
+        <div class="px-4 py-3 bg-neutral-900 flex items-center justify-between">
+            <h2 class="font-bold text-lg text-neutral-100">รายละเอียด Return Bonus</h2>
+            <span class="text-sm text-neutral-400">
+                {{ rt_totals.count }} ท่าน (Direct PR)
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-neutral-900 text-neutral-300">
+                    <tr>
+                        <th class="px-3 py-3 text-center font-semibold">#</th>
+                        <th class="px-3 py-3 text-left font-semibold">Direct PR</th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            Caring Bonus<br>(POL)
+                        </th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            เก็บสะสม<br>25%
+                        </th>
+                        <th class="px-3 py-3 text-center font-semibold leading-tight">
+                            Return Bonus<br>100%
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rt_rows %}
+                    <tr class="border-t border-neutral-800">
+                        <td class="px-3 py-3 text-center tabular-nums">{{ forloop.counter }}</td>
+                        <td class="px-3 py-3">
+                            <a href="{% url 'a_users:user_detail' username=row.user_id %}"
+                            hx-get="{% url 'a_users:user_detail' username=row.user_id %}"
+                            hx-target="#main-content"
+                            hx-swap="innerHTML transition:true"
+                            hx-push-url="true"
+                            class="hover:underline">
+                                <div class="font-medium">{{ row.name|default:"—" }}</div>
+                                <div class="font-mono text-xs text-neutral-500 break-all">{{ row.user_id }}</div>
+                            </a>
+                        </td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums font-medium text-emerald-400">
+                            {{ row.net|floatformat:2 }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr class="border-t border-neutral-800">
+                        <td colspan="5" class="px-3 py-6 text-center text-neutral-500">
+                            ยังไม่มีสมาชิก Direct PR
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if rt_rows %}
+                <tfoot class="bg-neutral-900/70 border-t border-neutral-700">
+                    <tr class="font-bold text-yellow-300">
+                        <td class="px-3 py-3 text-center" colspan="2">รวม Return Bonus หน้านี้</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.net|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+
+    <!-- RT Summary card (matches "ส่วนแบ่งรายได้ Return Bonus" on DFI page) -->
+    <div class="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800">
+        <h2 class="font-bold text-lg text-emerald-800 dark:text-emerald-200 mb-2">
+            ส่วนแบ่งรายได้ Return Bonus
+        </h2>
+        <p class="text-xs text-emerald-600 dark:text-emerald-400 mb-3">
+            100% Caring Bonus ของ Direct PR
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div>
+                <div class="text-neutral-500">ยอดรวม</div>
+                <div class="font-bold tabular-nums">{{ rt_totals.net|floatformat:2 }} POL</div>
+            </div>
+            <div>
+                <div class="text-neutral-500">เก็บสะสม 25%</div>
+                <div class="font-bold tabular-nums">{{ rt_totals.saved|floatformat:2 }} POL</div>
+            </div>
+            <div>
+                <div class="text-neutral-500">ยอดรับ</div>
+                <div class="font-bold tabular-nums">{{ rt_totals.net|floatformat:2 }} POL</div>
+            </div>
+            <div>
+                <div class="text-neutral-500">รับแล้ว</div>
+                <div class="font-bold tabular-nums">{{ rt_received|floatformat:2 }} POL</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Back button -->
     <div>
         <a href="{% url 'profile' member.user_id %}"
