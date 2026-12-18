@@ -39,7 +39,12 @@ def split_hold(gross) -> tuple[Decimal, Decimal, Decimal]:
 
 
 def _secondary_alias() -> str:
-    return "secondary" if "secondary" in settings.DATABASES else "default"
+    if "secondary" not in settings.DATABASES:
+        raise RuntimeError(
+            "Secondary database alias 'secondary' is not configured. "
+            "Check SECONDARY_DATABASE_URL in the environment."
+        )
+    return "secondary"
 
 
 # ── Reuse the plan_a POL extractor from views.py ──
@@ -188,12 +193,14 @@ def return_bonus_block(cur, root_user_id: str, max_gen: int = CR_MAX_GEN):
 
 
 # ── All three at once ──
-def all_bonuses(root_user_id: str):
-    alias = _secondary_alias()
-    with connections[alias].cursor() as cur:
-        pr = pr_bonus_block(cur, root_user_id)
-        cr = caring_bonus_block(cur, root_user_id)
-        rt = return_bonus_block(cur, root_user_id)
+def all_bonuses(cur, root_user_id):
+    """
+    Compute PR, CR, RT on an already-open cursor (secondary DB).
+    Caller is responsible for connections[_secondary_alias()].cursor().
+    """
+    pr = pr_bonus_block(cur, root_user_id)
+    cr = caring_bonus_block(cur, root_user_id)
+    rt = return_bonus_block(cur, root_user_id)
 
     grand_gross = pr["gross"] + cr["totals"]["gross"] + rt["totals"]["gross"]
     gg, gs, gn = split_hold(grand_gross)
@@ -201,3 +208,11 @@ def all_bonuses(root_user_id: str):
         "pr": pr, "cr": cr, "rt": rt,
         "grand": {"gross": gg, "saved": gs, "net": gn},
     }
+
+
+def all_bonuses_for_user_id(root_user_id):
+    """Convenience for shell/management commands. Opens the secondary cursor."""
+    from django.db import connections
+    alias = _secondary_alias()
+    with connections[alias].cursor() as cur:
+        return all_bonuses(cur, root_user_id)

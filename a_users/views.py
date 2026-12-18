@@ -490,7 +490,37 @@ def profile_view(request, username=None):
             "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
             "grand": {"gross": 0, "saved": 0, "net": 0},
         }
-
+        
+    # inside profile_view, before context
+    bonus_error = None
+    bonuses = _empty_bonuses()
+    try:
+        from a_users.services.bonuses import all_bonuses
+        alias = _secondary_alias()
+        with connections[alias].cursor() as cur:
+            # resolve secondary user_id from username / wallet / email
+            bonus_key = profile_user.username
+            cur.execute(
+                """
+                SELECT user_id FROM users
+                WHERE LOWER(user_id) = LOWER(%s)
+                   OR LOWER(wallet_address) = LOWER(%s)
+                   OR LOWER(email) = LOWER(%s)
+                LIMIT 1
+                """,
+                [bonus_key, bonus_key, profile_user.email or bonus_key],
+            )
+            row = cur.fetchone()
+            if row and row[0]:
+                bonus_key = row[0]
+            bonuses = all_bonuses(cur, bonus_key)
+    except Exception as e:
+        import logging, traceback
+        logging.getLogger(__name__).error(
+            "profile bonus error: %s\n%s", e, traceback.format_exc()
+        )
+        bonus_error = str(e)
+        
     context = {
         'page': 'Profile',
         'profile_user': profile_user,
@@ -649,14 +679,24 @@ def _secondary_alias() -> str:
     """Return the DB alias that holds the members table."""
     return "secondary" if "secondary" in settings.DATABASES else "default"
 
-
+def _empty_bonuses():
+    return {
+        "pr":  {"rows": [], "count": 0, "total_pol": 0, "gross": 0, "saved": 0, "net": 0},
+        "cr":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+        "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
+        "grand": {"gross": 0, "saved": 0, "net": 0},
+    }
+    
 @login_required
 def user_detail_view(request, username):
-    alias = _secondary_alias()
-    if alias is None:
+    try:
+        alias = _secondary_alias()
+    except RuntimeError as e:
+        import logging
+        logging.getLogger(__name__).error("secondary DB misconfigured: %s", e)
         raise Http404("ระบบสมาชิกยังไม่ได้ตั้งค่า (SECONDARY_DATABASE_URL)")
 
-    # ── Fetch the member from neondb.users ──
+    # ── Fetch the member from secondary DB ──
     try:
         with connections[alias].cursor() as cur:
             cur.execute(
@@ -690,15 +730,25 @@ def user_detail_view(request, username):
             plan_a = json.loads(plan_a)
         except json.JSONDecodeError:
             plan_a = {}
-    # Normalize to dict if it's a legacy array (take the last record)
     if isinstance(plan_a, list):
         plan_a = plan_a[-1] if plan_a and isinstance(plan_a[-1], dict) else {}
 
-    # ── Direct PR + PR Bonus ──
-    # ── Direct PR list (kept for the existing Direct PR table) ──
+    # ── One cursor, one connection: direct PR list + PR/CR/RT bonuses ──
     direct_referrals = []
+    bonus_error = None
+    try:
+        from a_users.services.bonuses import all_bonuses
+    except Exception as e:
+        import logging, traceback
+        logging.getLogger(__name__).error(
+            "import bonuses failed: %s\n%s", e, traceback.format_exc()
+        )
+        all_bonuses = None
+        bonus_error = f"import: {e}"
+
     try:
         with connections[alias].cursor() as cur:
+            # Direct PR list (for the existing Direct PR table)
             cur.execute(
                 """
                 SELECT user_id, name, email, created_at, plan_a
@@ -716,29 +766,30 @@ def user_detail_view(request, username):
                 row_dict["pol"] = sum(pol_values)
                 row_dict["purchase_count"] = len(pol_values)
                 direct_referrals.append(row_dict)
+
+            # Bonuses on the SAME cursor / SAME secondary connection
+            if all_bonuses is not None:
+                try:
+                    bonuses = all_bonuses(cur, member.get("user_id") or "")
+                except Exception as e:
+                    import logging, traceback
+                    logging.getLogger(__name__).error(
+                        "bonus service error: %s\n%s", e, traceback.format_exc()
+                    )
+                    bonus_error = str(e)
+                    bonuses = _empty_bonuses()
+            else:
+                bonuses = _empty_bonuses()
     except (OperationalError, ProgrammingError) as e:
         import logging
-        logging.getLogger(__name__).warning("direct_referrals DB error: %s", e)
+        logging.getLogger(__name__).warning("user_detail DB error: %s", e)
+        bonuses = _empty_bonuses()
 
-    # ── Django User for avatar (same source as _profile.html) ──
+    # ── Django User for avatar ──
     profile_user = (
         User.objects.filter(username__iexact=username).first()
         or User.objects.filter(username__iexact=member.get("user_id") or "").first()
     )
-
-    # ── Bonus service (PR / CR / RT with 25% hold) ──
-    try:
-        from a_users.services.bonuses import all_bonuses
-        bonuses = all_bonuses(member.get("user_id") or "")
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning("bonus service error: %s", e)
-        bonuses = {
-            "pr":  {"rows": [], "count": 0, "gross": 0, "saved": 0, "net": 0},
-            "cr":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
-            "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
-            "grand": {"gross": 0, "saved": 0, "net": 0},
-        }
 
     context = {
         "member": member,
@@ -746,14 +797,13 @@ def user_detail_view(request, username):
         "profile_user": profile_user,
         "direct_referrals": direct_referrals,
         "direct_referrals_count": len(direct_referrals),
-        # Legacy keys kept for backward compatibility with any other template refs
-        "total_pol": float(bonuses["pr"]["gross"]) / 0.40 if bonuses["pr"]["gross"] else 0.0,
+        "total_pol": float(bonuses["pr"].get("total_pol", 0)),
         "total_pr_bonus": float(bonuses["pr"]["gross"]),
-        # New unified bonus blocks
         "pr_bonus": bonuses["pr"],
         "caring_bonus": bonuses["cr"],
         "return_bonus": bonuses["rt"],
         "grand_bonus": bonuses["grand"],
+        "bonus_error": bonus_error,      # debug banner
     }
 
     template = (
