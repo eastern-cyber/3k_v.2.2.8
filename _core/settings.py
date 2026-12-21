@@ -271,7 +271,10 @@ else:
 MEDIA_URL = '/media/'
 
 if ENVIRONMENT == "production":
-    os.makedirs(MEDIA_ROOT, exist_ok=True)
+    try:
+        os.makedirs(MEDIA_ROOT, exist_ok=True)
+    except OSError:
+        pass
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

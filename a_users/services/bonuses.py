@@ -122,13 +122,17 @@ def _generations(cur, root_user_id: str, max_gen: int = CR_MAX_GEN):
 
 
 # ── PR BONUS ──
-def pr_bonus_block(cur, root_user_id: str):
+def pr_bonus_block(cur, root_user_id):
     direct = _direct_referrals(cur, root_user_id)
     rows = []
-    tot_gross = ZERO
+    tot_gross = Decimal("0")
+    tot_pol = Decimal("0")
 
     for ref in direct:
-        pol = sum((Decimal(str(v)) for v in _extract_pol_values(ref.get("plan_a"))), ZERO)
+        pol = sum(
+            (Decimal(str(v)) for v in _extract_pol_values(ref.get("plan_a"))),
+            Decimal("0"),
+        )
         gross, saved, net = split_hold(pol * PR_BONUS_RATE)
         rows.append({
             "user_id": ref["user_id"],
@@ -137,10 +141,15 @@ def pr_bonus_block(cur, root_user_id: str):
             "gross": gross, "saved": saved, "net": net,
         })
         tot_gross += gross
+        tot_pol += pol
 
     g, s, n = split_hold(tot_gross)
-    return {"rows": rows, "count": len(rows),
-            "gross": g, "saved": s, "net": n}
+    return {
+        "rows": rows,
+        "count": len(rows),
+        "total_pol": q(tot_pol),
+        "gross": g, "saved": s, "net": n,
+    }
 
 
 # ── CARING BONUS (CR) ──

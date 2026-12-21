@@ -186,13 +186,13 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in caring_generations %}
+                    {% for row in caring_bonus.rows %}
                     <tr class="border-t border-neutral-800">
                         <td class="px-3 py-3 text-center font-medium">{{ row.gen }}</td>
                         <td class="px-3 py-3 text-right tabular-nums">{{ row.count }}</td>
                         <td class="px-3 py-3 text-right tabular-nums">{{ row.gross|floatformat:2 }}</td>
                         <td class="px-3 py-3 text-right tabular-nums">{{ row.saved|floatformat:2 }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ row.paid|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ row.net|floatformat:2 }}</td>
                     </tr>
                     {% empty %}
                     <tr class="border-t border-neutral-800">
@@ -202,14 +202,14 @@
                     </tr>
                     {% endfor %}
                 </tbody>
-                {% if caring_generations %}
+                {% if caring_bonus.rows %}
                 <tfoot class="bg-neutral-900/70 border-t border-neutral-700">
                     <tr class="font-bold text-yellow-300">
                         <td class="px-3 py-3 text-center">รวม</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.count }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.gross|floatformat:2 }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.saved|floatformat:2 }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_totals.paid|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_bonus.totals.count }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_bonus.totals.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_bonus.totals.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ caring_bonus.totals.net|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
                 {% endif %}
@@ -225,7 +225,7 @@
         <div class="px-4 py-3 bg-neutral-900 flex items-center justify-between">
             <h2 class="font-bold text-lg text-neutral-100">รายละเอียด Return Bonus</h2>
             <span class="text-sm text-neutral-400">
-                {{ rt_totals.count }} ท่าน (Direct PR)
+                {{ return_bonus.totals.count }} ท่าน (Direct PR)
             </span>
         </div>
 
@@ -247,7 +247,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in rt_rows %}
+                    {% for row in return_bonus.rows %}
                     <tr class="border-t border-neutral-800">
                         <td class="px-3 py-3 text-center tabular-nums">{{ forloop.counter }}</td>
                         <td class="px-3 py-3">
@@ -275,13 +275,13 @@
                     </tr>
                     {% endfor %}
                 </tbody>
-                {% if rt_rows %}
+                {% if return_bonus.rows %}
                 <tfoot class="bg-neutral-900/70 border-t border-neutral-700">
                     <tr class="font-bold text-yellow-300">
                         <td class="px-3 py-3 text-center" colspan="2">รวม Return Bonus หน้านี้</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.gross|floatformat:2 }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.saved|floatformat:2 }}</td>
-                        <td class="px-3 py-3 text-right tabular-nums">{{ rt_totals.net|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ return_bonus.totals.gross|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ return_bonus.totals.saved|floatformat:2 }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums">{{ return_bonus.totals.net|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
                 {% endif %}
@@ -300,15 +300,15 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
             <div>
                 <div class="text-neutral-500">ยอดรวม</div>
-                <div class="font-bold tabular-nums">{{ rt_totals.net|floatformat:2 }} POL</div>
+                <div class="font-bold tabular-nums">{{ return_bonus.totals.net|floatformat:2 }} POL</div>
             </div>
             <div>
                 <div class="text-neutral-500">เก็บสะสม 25%</div>
-                <div class="font-bold tabular-nums">{{ rt_totals.saved|floatformat:2 }} POL</div>
+                <div class="font-bold tabular-nums">{{ return_bonus.totals.saved|floatformat:2 }} POL</div>
             </div>
             <div>
                 <div class="text-neutral-500">ยอดรับ</div>
-                <div class="font-bold tabular-nums">{{ rt_totals.net|floatformat:2 }} POL</div>
+                <div class="font-bold tabular-nums">{{ return_bonus.totals.net|floatformat:2 }} POL</div>
             </div>
             <div>
                 <div class="text-neutral-500">รับแล้ว</div>

@@ -5,4 +5,4 @@ db.sqlite3
 .env
 .DS_Store
 *.bak
-*.bak*
+*.bak*Docker.dmg
