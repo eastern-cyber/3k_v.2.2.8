@@ -440,6 +440,10 @@ def index_view(request):
 def profile_view(request, username=None):
     if not username:
         return redirect('profile', request.user.username)
+
+    profile_user = User.objects.filter(username=username).first()
+    if profile_user is None:
+        return _user_not_found(request, username)
     
     profile_user = get_object_or_404(User, username=username)
     
@@ -679,6 +683,20 @@ def _secondary_alias() -> str:
     """Return the DB alias that holds the members table."""
     return "secondary" if "secondary" in settings.DATABASES else "default"
 
+def _user_not_found(request, username):
+    """
+    Friendly 'user not found' response.
+
+    - HTMX requests  : return 200 + partial (so #main-content swaps inline)
+    - Full page load : return 404 + full template (correct status for SEO)
+    """
+    context = {"requested_username": username}
+    if getattr(request, "htmx", False):
+        return render(request, "a_users/partials/_user_not_found.html", context)
+    response = render(request, "a_users/user_not_found.html", context)
+    response.status_code = 404
+    return response
+
 def _empty_bonuses():
     return {
         "pr":  {"rows": [], "count": 0, "total_pol": 0, "gross": 0, "saved": 0, "net": 0},
@@ -715,10 +733,10 @@ def user_detail_view(request, username):
     except (OperationalError, ProgrammingError) as e:
         import logging
         logging.getLogger(__name__).warning("user_detail DB error: %s", e)
-        raise Http404("ไม่พบผู้ใช้รายนี้ในระบบสมาชิก")
+        return _user_not_found(request, username)
 
     if not row:
-        raise Http404("ไม่พบผู้ใช้รายนี้ในระบบสมาชิก")
+        return _user_not_found(request, username)
 
     member = dict(zip(cols, row))
 

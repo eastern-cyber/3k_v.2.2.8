@@ -1,0 +1,29 @@
+{% extends "layouts/main-layout.html" %}
+{% load static %}
+
+{% block title %}ไม่พบหน้าที่ต้องการ - KokKokKok{% endblock %}
+
+{% block content %}
+<div class="ml-18 lg:ml-60 px-4 xl:px-12">
+    <div class="max-w-[700px] mx-auto py-16 text-center">
+        <div class="inline-flex items-center justify-center size-20 rounded-full bg-neutral-100 dark:bg-neutral-800 mb-6">
+            <svg class="size-10 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+            </svg>
+        </div>
+        <h1 class="text-2xl font-bold mb-2">ไม่พบหน้าที่คุณต้องการ</h1>
+        <p class="text-neutral-500 mb-6">
+            หน้าที่คุณเรียกดูอาจถูกย้าย ลบ หรือไม่มีอยู่ในระบบ
+        </p>
+        <a href="/"
+           hx-get="/"
+           hx-target="#main-content"
+           hx-swap="innerHTML transition:true"
+           hx-push-url="true"
+           class="inline-block px-4 py-2 rounded-md bg-rose-500 hover:bg-rose-600 text-white font-medium">
+            กลับหน้าหลัก
+        </a>
+    </div>
+</div>
+{% endblock %}

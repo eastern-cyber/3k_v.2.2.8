@@ -1,0 +1,39 @@
+{% load static %}
+<div class="ml-18 lg:ml-60 px-4 xl:px-12">
+    <div class="max-w-[700px] mx-auto py-16 text-center">
+        <div class="inline-flex items-center justify-center size-20 rounded-full bg-neutral-100 dark:bg-neutral-800 mb-6">
+            <svg class="size-10 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+            </svg>
+        </div>
+
+        <h1 class="text-2xl font-bold mb-2">ไม่พบผู้ใช้รายนี้</h1>
+        <p class="text-neutral-500 mb-6">
+            ไม่พบข้อมูลสมาชิกสำหรับกระเป๋าเลขที่คุณระบุในระบบ<br>
+            กรุณาตรวจสอบเลขกระเป๋าอีกครั้ง หรือกลับไปยังหน้าหลัก
+        </p>
+
+        <div class="flex flex-wrap gap-3 justify-center">
+            <a href="/"
+               hx-get="/"
+               hx-target="#main-content"
+               hx-swap="innerHTML transition:true"
+               hx-push-url="true"
+               class="px-4 py-2 rounded-md bg-rose-500 hover:bg-rose-600 text-white font-medium">
+                กลับหน้าหลัก
+            </a>
+            <a href="https://www.dfi.fund/member-area/check-user"
+               target="_blank" rel="noopener"
+               class="px-4 py-2 rounded-md bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700">
+                ตรวจสอบกระเป๋าที่ DFI
+            </a>
+        </div>
+
+        {% if requested_username %}
+        <p class="mt-8 text-xs text-neutral-400 font-mono break-all">
+            {{ requested_username }}
+        </p>
+        {% endif %}
+    </div>
+</div>
