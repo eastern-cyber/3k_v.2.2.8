@@ -1,0 +1,66 @@
+{% load static %}
+<form hx-post="{% url 'a_users:user_detail_edit' username=member.user_id %}"
+      hx-target="#main-content"
+      hx-swap="innerHTML transition:true"
+      hx-push-url="true"
+      enctype="multipart/form-data"
+      class="p-6 space-y-4 max-w-lg">
+
+    {% csrf_token %}
+    <h2 class="text-lg font-bold mb-2">แก้ไขโพรไฟล์</h2>
+
+    <!-- Locked: user_id -->
+    <div class="p-3 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-sm">
+        <div class="text-neutral-500 mb-1">Wallet / User ID (ไม่สามารถแก้ไขได้)</div>
+        <div class="font-mono break-all">{{ member.user_id }}</div>
+    </div>
+
+    <!-- Locked: email -->
+    <div class="p-3 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-sm">
+        <div class="text-neutral-500 mb-1">Email (ไม่สามารถแก้ไขได้)</div>
+        <div class="break-all">{{ member.email|default:"—" }}</div>
+    </div>
+
+    <!-- Display name -->
+    <div>
+        <label class="block text-sm font-medium mb-1" for="id_name">ชื่อที่แสดง</label>
+        <input id="id_name" name="name" type="text"
+               value="{{ member.name|default:'' }}"
+               class="w-full px-3 py-2 rounded-md border border-neutral-300 dark:border-neutral-700 bg-transparent">
+    </div>
+
+    <!-- Profile picture/video URL -->
+    <div>
+        <label class="block text-sm font-medium mb-1" for="id_media_url">รูปภาพ / วิดีโอ (URL)</label>
+        <input id="id_media_url" name="profile_picture" type="text"
+               value="{{ member.profile_picture|default:'' }}"
+               placeholder="https://..."
+               class="w-full px-3 py-2 rounded-md border border-neutral-300 dark:border-neutral-700 bg-transparent break-all">
+
+        <div class="mt-2 text-xs text-neutral-500">หรืออัปโหลดไฟล์:</div>
+        <input id="id_media_file" name="profile_picture_file" type="file"
+               accept="image/*,video/*"
+               class="mt-1 block w-full text-sm">
+    </div>
+
+    <!-- Media type -->
+    <div>
+        <label class="block text-sm font-medium mb-1" for="id_media_type">ประเภทสื่อ</label>
+        <select id="id_media_type" name="profile_media_type"
+                class="w-full px-3 py-2 rounded-md border border-neutral-300 dark:border-neutral-700 bg-transparent">
+            <option value="image" {% if member.profile_media_type != "video" %}selected{% endif %}>รูปภาพ (image)</option>
+            <option value="video" {% if member.profile_media_type == "video" %}selected{% endif %}>วิดีโอ (video)</option>
+        </select>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2">
+        <button type="button" @click="modalBox = false"
+                class="px-4 py-2 rounded-md bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700">
+            ยกเลิก
+        </button>
+        <button type="submit"
+                class="px-4 py-2 rounded-md bg-rose-500 hover:bg-rose-600 text-white font-medium">
+            บันทึก
+        </button>
+    </div>
+</form>

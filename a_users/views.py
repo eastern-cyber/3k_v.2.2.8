@@ -1,6 +1,6 @@
 # a_users/viewspy
 
-import os
+import os, uuid
 import random
 import time
 import requests
@@ -26,6 +26,11 @@ from .forms import ProfileForm, EmailForm, BirthdayForm
 from django.conf import settings
 from django.http import Http404
 from django.db import connections, OperationalError, ProgrammingError
+
+from django.core.files.storage import default_storage
+from django.core.files.base import ContentFile
+
+from django.core.exceptions import PermissionDenied  # add this import at the top
 
 User = get_user_model()
 
@@ -688,6 +693,164 @@ def _empty_bonuses():
         "grand": {"gross": 0, "saved": 0, "net": 0},
     }
     
+    
+def _resolve_secondary_user_id(request):
+    """
+    Return the secondary DB user_id for the currently logged-in Django user,
+    or None if it can't be resolved.
+
+    Matches by:
+      - Django username == secondary user_id (the common case — wallet as username)
+      - Django email == secondary email (fallback for email-based logins)
+
+    No wallet_address lookup (that column was dropped).
+    """
+    if not request.user.is_authenticated:
+        return None
+
+    candidate = getattr(request.user, "username", "") or ""
+    email = getattr(request.user, "email", "") or ""
+
+    try:
+        alias = _secondary_alias()
+        with connections[alias].cursor() as cur:
+            cur.execute(
+                """
+                SELECT user_id FROM users
+                WHERE LOWER(user_id) = LOWER(%s)
+                   OR (LOWER(email) = LOWER(%s) AND %s <> '')
+                LIMIT 1
+                """,
+                [candidate, email, email],
+            )
+            row = cur.fetchone()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning("resolve secondary user_id error: %s", e)
+        return None
+
+    return row[0] if row and row[0] else None
+
+
+def _is_owner(request, member):
+    """True if the logged-in user owns this member record."""
+    if not request.user.is_authenticated:
+        return False
+    sec_id = _resolve_secondary_user_id(request)
+    if not sec_id:
+        return False
+    mid = (member.get("user_id") or "").lower()
+    return sec_id.lower() == mid
+
+    
+def _detect_media_type(upload):
+    """Return 'video' if the upload is a video, otherwise 'image'."""
+    ctype = getattr(upload, "content_type", "") or ""
+    name = (getattr(upload, "name", "") or "").lower()
+    if ctype.startswith("video/") or name.endswith((".mp4", ".webm", ".mov", ".m4v")):
+        return "video"
+    return "image"
+
+
+def _save_member_media(upload, user_id):
+    """Persist an uploaded avatar file and return its public URL."""
+    ext = os.path.splitext(upload.name)[1].lower() or ".bin"
+    safe_uid = (user_id or "unknown").replace("0x", "")[:16]
+    fname = f"avatars/{safe_uid}-{uuid.uuid4().hex}{ext}"
+    saved_path = default_storage.save(fname, ContentFile(upload.read()))
+    return default_storage.url(saved_path)
+
+
+@login_required
+def user_detail_edit(request, username):
+    """
+    Edit profile fields for the logged-in member:
+      - display name
+      - avatar (image or video; URL or file upload)
+      - profile_media_type
+
+    Locked fields (never edited here):
+      - user_id (the canonical wallet address)
+      - email
+    """
+    alias = _secondary_alias()
+
+    # 1) Load the member
+    try:
+        with connections[alias].cursor() as cur:
+            cur.execute(
+                """
+                SELECT user_id, referrer_id, email, name, token_id,
+                       plan_a, created_at, profile_picture,
+                       profile_media_type
+                FROM users
+                WHERE LOWER(user_id) = LOWER(%s)
+                LIMIT 1
+                """,
+                [username],
+            )
+            cols = [c[0] for c in cur.description]
+            row = cur.fetchone()
+    except (OperationalError, ProgrammingError) as e:
+        import logging
+        logging.getLogger(__name__).warning("user_detail_edit DB error: %s", e)
+        raise Http404("ไม่พบผู้ใช้รายนี้ในระบบสมาชิก")
+
+    if not row:
+        raise Http404("ไม่พบผู้ใช้รายนี้ในระบบสมาชิก")
+
+    member = dict(zip(cols, row))
+
+    # 2) Only the owner can edit
+    if not _is_owner(request, member):
+        raise PermissionDenied("คุณไม่สามารถแก้ไขโพรไฟล์ของผู้อื่นได้")
+
+    # 3) Handle POST
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        media_type = (request.POST.get("profile_media_type") or "image").strip()
+        if media_type not in ("image", "video"):
+            media_type = "image"
+
+        new_media_url = (request.POST.get("profile_picture") or "").strip()
+        upload = request.FILES.get("profile_picture_file")
+        if upload:
+            new_media_url = _save_member_media(upload, member["user_id"])
+            media_type = _detect_media_type(upload)
+
+        final_media_url = new_media_url or member.get("profile_picture")
+
+        try:
+            with connections[alias].cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE users
+                       SET name = %s,
+                           profile_picture = %s,
+                           profile_media_type = %s,
+                           updated_at = NOW()
+                     WHERE LOWER(user_id) = LOWER(%s)
+                    """,
+                    [name, final_media_url, media_type, member["user_id"]],
+                )
+        except (OperationalError, ProgrammingError) as e:
+            import logging
+            logging.getLogger(__name__).warning("user_detail_edit UPDATE error: %s", e)
+            raise Http404("ไม่สามารถบันทึกข้อมูลได้")
+
+        messages.success(request, "✅ บันทึกโพรไฟล์เรียบร้อยแล้ว")
+
+        # Re-render the detail page fresh (HTMX friendly)
+        # 303 so POST -> GET redirect; browsers/HTMX follow it
+        return redirect("a_users:user_detail", username=member["user_id"])
+
+    # 4) GET — render the form (partial for HTMX modal, full page otherwise)
+    context = {"member": member}
+    if getattr(request, "htmx", False):
+        return render(request, "a_users/partials/_user_detail_edit.html", context)
+    return render(request, "a_users/user_detail_edit.html", context)
+
+
 @login_required
 def user_detail_view(request, username):
     try:
@@ -804,7 +967,8 @@ def user_detail_view(request, username):
         "caring_bonus": bonuses["cr"],
         "return_bonus": bonuses["rt"],
         "grand_bonus": bonuses["grand"],
-        "bonus_error": bonus_error,      # debug banner
+        "bonus_error": bonus_error,
+        "is_owner": _is_owner(request, member),
     }
 
     template = (

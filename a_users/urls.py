@@ -23,4 +23,5 @@ urlpatterns = [
     
     # DProject Users Details
     path("user/<str:username>/", views.user_detail_view, name="user_detail"),
+    path("profile/user/<str:username>/edit/", views.user_detail_edit, name="user_detail_edit"),
 ]
