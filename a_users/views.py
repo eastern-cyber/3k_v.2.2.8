@@ -444,33 +444,31 @@ def profile_view(request, username=None):
     profile_user = User.objects.filter(username=username).first()
     if profile_user is None:
         return _user_not_found(request, username)
-    
-    profile_user = get_object_or_404(User, username=username)
-    
+
     if request.GET.get('link'):
         urlpath = reverse('profile', kwargs={'username': username})
         return render(request, 'a_users/partials/_profile_link.html', {"urlpath": urlpath})
-    
+
     if request.GET.get("following"):
         accounts = User.objects.filter(is_followed__follower=profile_user)
         return render(request, 'a_users/partials/_profile_following.html', {'accounts': accounts})
-    
+
     if request.GET.get("followers"):
         accounts = User.objects.filter(is_follower__following=profile_user)
         return render(request, 'a_users/partials/_profile_following.html', {'accounts': accounts, 'followers': True})
-    
+
     if request.GET.get('reposted'):
         profile_reposts = profile_user.repostedposts.order_by('-repost__created_at')
         return render(request, 'a_users/partials/_profile_posts_reposted.html', {'profile_reposts': profile_reposts})
-    
+
     if request.GET.get('liked'):
         profile_posts_liked = profile_user.likedposts.all().order_by('-likedpost__created_at')
         return render(request, 'a_users/partials/_profile_posts_liked.html', {'profile_posts_liked': profile_posts_liked})
-    
+
     if request.GET.get('bookmarked'):
         profile_posts_bookmarked = request.user.bookmarkedposts.all().order_by('-bookmarkedpost__created_at')
         return render(request, 'a_users/partials/_profile_posts_bookmarked.html', {'profile_posts_bookmarked': profile_posts_bookmarked})
-    
+
     sort_order = request.GET.get('sort', '')
     if sort_order == 'oldest':
         profile_posts = profile_user.posts.order_by('created_at')
@@ -478,41 +476,26 @@ def profile_view(request, username=None):
         profile_posts = profile_user.posts.annotate(num_likes=Count('likes')).order_by('-num_likes', '-created_at')
     else:
         profile_posts = profile_user.posts.order_by('-created_at')
-    
-        profile_user_likes = profile_user.posts.aggregate(total_likes=Count('likes'))['total_likes']
+
+    profile_user_likes = profile_user.posts.aggregate(total_likes=Count('likes'))['total_likes']
 
     # ── Bonus blocks for the profile page (PR / CR / RT) ──
-    try:
-        from a_users.services.bonuses import all_bonuses
-        bonuses = all_bonuses(profile_user.username)
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning("profile bonus service error: %s", e)
-        bonuses = {
-            "pr":  {"rows": [], "count": 0, "gross": 0, "saved": 0, "net": 0},
-            "cr":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
-            "rt":  {"rows": [], "totals": {"count": 0, "gross": 0, "saved": 0, "net": 0}},
-            "grand": {"gross": 0, "saved": 0, "net": 0},
-        }
-        
-    # inside profile_view, before context
     bonus_error = None
     bonuses = _empty_bonuses()
     try:
         from a_users.services.bonuses import all_bonuses
         alias = _secondary_alias()
         with connections[alias].cursor() as cur:
-            # resolve secondary user_id from username / wallet / email
             bonus_key = profile_user.username
+            email = profile_user.email or ""
             cur.execute(
                 """
                 SELECT user_id FROM users
                 WHERE LOWER(user_id) = LOWER(%s)
-                   OR LOWER(wallet_address) = LOWER(%s)
-                   OR LOWER(email) = LOWER(%s)
+                   OR (LOWER(email) = LOWER(%s) AND %s <> '')
                 LIMIT 1
                 """,
-                [bonus_key, bonus_key, profile_user.email or bonus_key],
+                [bonus_key, email, email],
             )
             row = cur.fetchone()
             if row and row[0]:
@@ -524,17 +507,17 @@ def profile_view(request, username=None):
             "profile bonus error: %s\n%s", e, traceback.format_exc()
         )
         bonus_error = str(e)
-        
+
     context = {
         'page': 'Profile',
         'profile_user': profile_user,
         'profile_user_likes': profile_user_likes,
         'profile_posts': profile_posts,
-        # New bonus blocks
         'pr_bonus': bonuses["pr"],
         'caring_bonus': bonuses["cr"],
         'return_bonus': bonuses["rt"],
         'grand_bonus': bonuses["grand"],
+        'bonus_error': bonus_error,
     }
 
     if request.GET.get('sort'):
@@ -721,12 +704,12 @@ def user_detail_view(request, username):
                 """
                 SELECT user_id, referrer_id, email, name, token_id,
                        plan_a, created_at, profile_picture,
-                       profile_media_type, wallet_address
+                       profile_media_type
                 FROM users
-                WHERE LOWER(user_id) = LOWER(%s) OR LOWER(wallet_address) = LOWER(%s)
+                WHERE LOWER(user_id) = LOWER(%s)
                 LIMIT 1
                 """,
-                [username, username],
+                [username],
             )
             cols = [c[0] for c in cur.description]
             row = cur.fetchone()
