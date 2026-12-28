@@ -291,12 +291,12 @@ if ENVIRONMENT == 'production':
     EMAIL_HOST = 'smtp.resend.com'
     EMAIL_PORT = 587
     EMAIL_USE_TLS = True
-    EMAIL_HOST_USER = 'resend'  # Literally the word 'resend'
+    EMAIL_HOST_USER = 'resend'
     EMAIL_HOST_PASSWORD = RESEND_API_KEY
-    DEFAULT_FROM_EMAIL = 'KokKokKok <noreply@mail.3kok.app>'
+    DEFAULT_FROM_EMAIL = 'KokKokKok <noreply@3kok.dfi.fund>'
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-    DEFAULT_FROM_EMAIL = 'KokKokKok <noreply@mail.3kok.app>'
+    DEFAULT_FROM_EMAIL = 'KokKokKok <noreply@3kok.dfi.fund>'
 
 # AllAuth email settings
 ACCOUNT_EMAIL_SUBJECT_PREFIX = ''
