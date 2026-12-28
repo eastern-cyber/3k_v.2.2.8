@@ -113,7 +113,7 @@ def send_otp_email(email, code):
         "Content-Type": "application/json",
     }
     data = {
-        "from": "KokKokKok <noreply@mail.3kok.app>",
+        "from": "KokKokKok <noreply@3kok.dfi.fund>",
         "to": [email],
         "subject": "🔐 รหัสยืนยัน KokKokKok",
         "html": html_content,
@@ -201,7 +201,7 @@ def send_password_reset_email(email, code):
         "Content-Type": "application/json",
     }
     data = {
-        "from": "KokKokKok <noreply@mail.3kok.app>",
+        "from": "KokKokKok <noreply@3kok.dfi.fund>",
         "to": [email],
         "subject": "🔐 รหัสยืนยันเปลี่ยนรหัสผ่าน KokKokKok",
         "html": html_content,
